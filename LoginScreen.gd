@@ -1,0 +1,409 @@
+extends Control
+
+## LoginScreen.gd
+## Google Authentication portal where users choose their Google Account
+## to log into Cyber Roblox Arena.
+
+var _accounts_container: VBoxContainer
+var _custom_account_box: VBoxContainer
+var _custom_name_input: LineEdit
+var _custom_email_input: LineEdit
+var _loading_panel: PanelContainer
+var _loading_label: Label
+var _spinner_rect: ColorRect
+var _anim_time: float = 0.0
+var _is_authenticating: bool = false
+var _selected_account: Dictionary = {}
+
+
+func _ready() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_build_ui()
+
+
+func _process(delta: float) -> void:
+	_anim_time += delta
+	if _is_authenticating and is_instance_valid(_spinner_rect):
+		_spinner_rect.rotation += delta * 6.0
+
+
+func _build_ui() -> void:
+	# Full-screen base
+	anchors_preset = Control.PRESET_FULL_RECT
+
+	# 1. Background gradient / dark cyber arena style
+	var bg := ColorRect.new()
+	bg.name = "Background"
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.color = Color(0.05, 0.07, 0.11, 1.0)
+	add_child(bg)
+
+	# Subtle glowing arena grid pattern overlay
+	var grid_overlay := ColorRect.new()
+	grid_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	grid_overlay.color = Color(0.0, 0.4, 0.8, 0.06)
+	add_child(grid_overlay)
+
+	# Decorative neon ambient corner glows
+	var glow_top := ColorRect.new()
+	glow_top.anchor_left = 0.5
+	glow_top.anchor_top = 0.0
+	glow_top.anchor_right = 0.5
+	glow_top.anchor_bottom = 0.0
+	glow_top.offset_left = -350
+	glow_top.offset_right = 350
+	glow_top.offset_top = 0
+	glow_top.offset_bottom = 120
+	glow_top.color = Color(0.0, 0.8, 1.0, 0.08)
+	add_child(glow_top)
+
+	# 2. Main Content Centered Container
+	var center_box := CenterContainer.new()
+	center_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center_box)
+
+	var main_vbox := VBoxContainer.new()
+	main_vbox.custom_minimum_size = Vector2(480, 580)
+	main_vbox.add_theme_constant_override("separation", 18)
+	center_box.add_child(main_vbox)
+
+	# --- Game Title Header ---
+	var title_box := VBoxContainer.new()
+	title_box.add_theme_constant_override("separation", 4)
+	main_vbox.add_child(title_box)
+
+	var game_title := Label.new()
+	game_title.text = "ROBLOX CYBER ARENA"
+	game_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	game_title.add_theme_font_size_override("font_size", 34)
+	game_title.add_theme_color_override("font_color", Color(1.0, 0.88, 0.25))
+	game_title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	game_title.add_theme_constant_override("shadow_offset_x", 2)
+	game_title.add_theme_constant_override("shadow_offset_y", 2)
+	title_box.add_child(game_title)
+
+	var game_subtitle := Label.new()
+	game_subtitle.text = "MULTIPLAYER TACTICAL SHOOTOUT"
+	game_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	game_subtitle.add_theme_font_size_override("font_size", 14)
+	game_subtitle.add_theme_color_override("font_color", Color(0.0, 0.85, 1.0, 0.85))
+	title_box.add_child(game_subtitle)
+
+	# --- Google Sign-In Card (Clean Google Style Card) ---
+	var card_panel := PanelContainer.new()
+	var card_style := StyleBoxFlat.new()
+	card_style.bg_color = Color(0.12, 0.14, 0.19, 0.96)
+	card_style.set_corner_radius_all(14)
+	card_style.border_width_left = 1
+	card_style.border_width_top = 1
+	card_style.border_width_right = 1
+	card_style.border_width_bottom = 1
+	card_style.border_color = Color(0.24, 0.30, 0.42, 0.8)
+	card_style.shadow_color = Color(0, 0, 0, 0.6)
+	card_style.shadow_size = 18
+	card_style.shadow_offset = Vector2(0, 8)
+	card_style.content_margin_left = 28
+	card_style.content_margin_top = 24
+	card_style.content_margin_right = 28
+	card_style.content_margin_bottom = 26
+	card_panel.add_theme_stylebox_override("panel", card_style)
+	main_vbox.add_child(card_panel)
+
+	var card_content := VBoxContainer.new()
+	card_content.add_theme_constant_override("separation", 14)
+	card_panel.add_child(card_content)
+
+	# Google "G" Badge & Header
+	var google_header := HBoxContainer.new()
+	google_header.alignment = BoxContainer.ALIGNMENT_CENTER
+	google_header.add_theme_constant_override("separation", 10)
+	card_content.add_child(google_header)
+
+	var google_icon := _create_google_icon_control()
+	google_header.add_child(google_icon)
+
+	var signin_label := Label.new()
+	signin_label.text = "Sign in with Google"
+	signin_label.add_theme_font_size_override("font_size", 22)
+	signin_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.95))
+	google_header.add_child(signin_label)
+
+	var prompt_label := Label.new()
+	prompt_label.text = "Choose a Google account to continue to Cyber Arena"
+	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prompt_label.add_theme_font_size_override("font_size", 13)
+	prompt_label.add_theme_color_override("font_color", Color(0.7, 0.75, 0.85, 0.85))
+	card_content.add_child(prompt_label)
+
+	# Separator
+	var sep := HSeparator.new()
+	var sep_style := StyleBoxLine.new()
+	sep_style.color = Color(0.25, 0.3, 0.4, 0.5)
+	sep.add_theme_stylebox_override("separator", sep_style)
+	card_content.add_child(sep)
+
+	# --- List of Google Accounts ---
+	_accounts_container = VBoxContainer.new()
+	_accounts_container.add_theme_constant_override("separation", 10)
+	card_content.add_child(_accounts_container)
+
+	for acc in UserProfile.GOOGLE_ACCOUNTS:
+		var acc_btn := _create_account_button(acc)
+		_accounts_container.add_child(acc_btn)
+
+	# --- "Use another account" button ---
+	var other_btn := Button.new()
+	other_btn.text = "➕  Use another Google account"
+	other_btn.custom_minimum_size = Vector2(0, 42)
+	var other_style := StyleBoxFlat.new()
+	other_style.bg_color = Color(0.16, 0.20, 0.28, 0.6)
+	other_style.set_corner_radius_all(8)
+	other_style.border_width_left = 1
+	other_style.border_width_top = 1
+	other_style.border_width_right = 1
+	other_style.border_width_bottom = 1
+	other_style.border_color = Color(0.3, 0.4, 0.55, 0.5)
+	other_style.content_margin_left = 14
+	other_style.content_margin_right = 14
+	other_btn.add_theme_stylebox_override("normal", other_style)
+	other_btn.add_theme_color_override("font_color", Color(0.0, 0.85, 1.0))
+	other_btn.pressed.connect(_toggle_custom_account_input)
+	card_content.add_child(other_btn)
+
+	# --- Custom Account Input Fields (Hidden by default) ---
+	_custom_account_box = VBoxContainer.new()
+	_custom_account_box.visible = false
+	_custom_account_box.add_theme_constant_override("separation", 8)
+	card_content.add_child(_custom_account_box)
+
+	var custom_title := Label.new()
+	custom_title.text = "Enter Custom Google Account:"
+	custom_title.add_theme_font_size_override("font_size", 13)
+	custom_title.add_theme_color_override("font_color", Color(0.9, 0.9, 0.9))
+	_custom_account_box.add_child(custom_title)
+
+	_custom_name_input = LineEdit.new()
+	_custom_name_input.placeholder_text = "Player Name (e.g. MasterGamer)"
+	_custom_name_input.custom_minimum_size = Vector2(0, 36)
+	_custom_account_box.add_child(_custom_name_input)
+
+	_custom_email_input = LineEdit.new()
+	_custom_email_input.placeholder_text = "Gmail (e.g. player@gmail.com)"
+	_custom_email_input.custom_minimum_size = Vector2(0, 36)
+	_custom_account_box.add_child(_custom_email_input)
+
+	var confirm_btn := Button.new()
+	confirm_btn.text = "✓ Sign In with this Account"
+	confirm_btn.custom_minimum_size = Vector2(0, 38)
+	var conf_style := StyleBoxFlat.new()
+	conf_style.bg_color = Color(0.18, 0.52, 0.95)
+	conf_style.set_corner_radius_all(6)
+	confirm_btn.add_theme_stylebox_override("normal", conf_style)
+	confirm_btn.add_theme_color_override("font_color", Color.WHITE)
+	confirm_btn.pressed.connect(_on_custom_account_confirm)
+	_custom_account_box.add_child(confirm_btn)
+
+	# --- Loading / Authentication Status Overlay ---
+	_loading_panel = PanelContainer.new()
+	_loading_panel.visible = false
+	var load_style := StyleBoxFlat.new()
+	load_style.bg_color = Color(0.08, 0.10, 0.15, 0.95)
+	load_style.set_corner_radius_all(10)
+	load_style.border_width_left = 1
+	load_style.border_width_top = 1
+	load_style.border_width_right = 1
+	load_style.border_width_bottom = 1
+	load_style.border_color = Color(0.0, 0.8, 1.0, 0.7)
+	load_style.content_margin_left = 18
+	load_style.content_margin_top = 18
+	load_style.content_margin_right = 18
+	load_style.content_margin_bottom = 18
+	_loading_panel.add_theme_stylebox_override("panel", load_style)
+	card_content.add_child(_loading_panel)
+
+	var load_h := HBoxContainer.new()
+	load_h.alignment = BoxContainer.ALIGNMENT_CENTER
+	load_h.add_theme_constant_override("separation", 14)
+	_loading_panel.add_child(load_h)
+
+	_spinner_rect = ColorRect.new()
+	_spinner_rect.custom_minimum_size = Vector2(22, 22)
+	_spinner_rect.pivot_offset = Vector2(11, 11)
+	_spinner_rect.color = Color(0.0, 0.85, 1.0)
+	load_h.add_child(_spinner_rect)
+
+	_loading_label = Label.new()
+	_loading_label.text = "Authenticating with Google..."
+	_loading_label.add_theme_font_size_override("font_size", 14)
+	_loading_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
+	load_h.add_child(_loading_label)
+
+	# Footer security note
+	var footer := Label.new()
+	footer.text = "🔒 Fast & Secure Google Sign-In • Cyber Arena v1.0"
+	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	footer.add_theme_font_size_override("font_size", 11)
+	footer.add_theme_color_override("font_color", Color(0.5, 0.55, 0.65, 0.7))
+	main_vbox.add_child(footer)
+
+
+func _create_account_button(acc: Dictionary) -> Button:
+	var btn := Button.new()
+	btn.custom_minimum_size = Vector2(0, 60)
+
+	var norm_style := StyleBoxFlat.new()
+	norm_style.bg_color = Color(0.16, 0.19, 0.26, 0.9)
+	norm_style.set_corner_radius_all(10)
+	norm_style.border_width_left = 1
+	norm_style.border_width_top = 1
+	norm_style.border_width_right = 1
+	norm_style.border_width_bottom = 1
+	norm_style.border_color = Color(0.26, 0.32, 0.45, 0.6)
+	norm_style.content_margin_left = 14
+	norm_style.content_margin_right = 14
+	norm_style.content_margin_top = 8
+	norm_style.content_margin_bottom = 8
+
+	var hover_style := StyleBoxFlat.new()
+	hover_style.bg_color = Color(0.22, 0.27, 0.38, 0.95)
+	hover_style.set_corner_radius_all(10)
+	hover_style.border_width_left = 2
+	hover_style.border_width_top = 2
+	hover_style.border_width_right = 2
+	hover_style.border_width_bottom = 2
+	hover_style.border_color = Color(0.0, 0.8, 1.0, 0.9)
+	hover_style.content_margin_left = 14
+	hover_style.content_margin_right = 14
+	hover_style.content_margin_top = 8
+	hover_style.content_margin_bottom = 8
+
+	btn.add_theme_stylebox_override("normal", norm_style)
+	btn.add_theme_stylebox_override("hover", hover_style)
+	btn.add_theme_stylebox_override("pressed", hover_style)
+
+	var h_box := HBoxContainer.new()
+	h_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	h_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h_box.add_theme_constant_override("separation", 14)
+	btn.add_child(h_box)
+
+	# Avatar Circle with Initials
+	var avatar_panel := PanelContainer.new()
+	avatar_panel.custom_minimum_size = Vector2(40, 40)
+	avatar_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var av_style := StyleBoxFlat.new()
+	av_style.bg_color = acc.get("avatar_color", Color(0.26, 0.52, 0.96))
+	av_style.set_corner_radius_all(20)
+	avatar_panel.add_theme_stylebox_override("panel", av_style)
+	h_box.add_child(avatar_panel)
+
+	var av_label := Label.new()
+	av_label.text = acc.get("initial", "A")
+	av_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	av_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	av_label.add_theme_font_size_override("font_size", 18)
+	av_label.add_theme_color_override("font_color", Color.WHITE)
+	avatar_panel.add_child(av_label)
+
+	# Info (Name, Email, Level/Coins)
+	var info_vbox := VBoxContainer.new()
+	info_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_vbox.add_theme_constant_override("separation", 2)
+	h_box.add_child(info_vbox)
+
+	var name_lbl := Label.new()
+	name_lbl.text = acc.get("name", "Gamer")
+	name_lbl.add_theme_font_size_override("font_size", 15)
+	name_lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.95))
+	info_vbox.add_child(name_lbl)
+
+	var email_lbl := Label.new()
+	email_lbl.text = acc.get("email", "user@gmail.com")
+	email_lbl.add_theme_font_size_override("font_size", 12)
+	email_lbl.add_theme_color_override("font_color", Color(0.7, 0.75, 0.85, 0.8))
+	info_vbox.add_child(email_lbl)
+
+	# Stats pill
+	var badge_lbl := Label.new()
+	badge_lbl.text = "Lvl %d • %d 🪙" % [acc.get("level", 1), acc.get("default_coins", 2500)]
+	badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	badge_lbl.add_theme_font_size_override("font_size", 12)
+	badge_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
+	h_box.add_child(badge_lbl)
+
+	btn.pressed.connect(func(): _on_select_account(acc))
+	return btn
+
+
+func _create_google_icon_control() -> Control:
+	var container := Control.new()
+	container.custom_minimum_size = Vector2(28, 28)
+
+	# Stylized Google G 4-color icon
+	var circle := PanelContainer.new()
+	circle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var c_style := StyleBoxFlat.new()
+	c_style.bg_color = Color.WHITE
+	c_style.set_corner_radius_all(14)
+	circle.add_theme_stylebox_override("panel", c_style)
+	container.add_child(circle)
+
+	var g_lbl := Label.new()
+	g_lbl.text = "G"
+	g_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	g_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	g_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	g_lbl.add_theme_font_size_override("font_size", 18)
+	g_lbl.add_theme_color_override("font_color", Color(0.26, 0.52, 0.96))
+	container.add_child(g_lbl)
+
+	return container
+
+
+func _toggle_custom_account_input() -> void:
+	_custom_account_box.visible = not _custom_account_box.visible
+
+
+func _on_custom_account_confirm() -> void:
+	var name_text := _custom_name_input.text.strip_edges()
+	var email_text := _custom_email_input.text.strip_edges()
+	if name_text.is_empty():
+		name_text = "Gamer_" + str(randi() % 999)
+	if email_text.is_empty():
+		email_text = name_text.to_lower().replace(" ", "") + "@gmail.com"
+
+	var custom_acc := {
+		"id": "google_custom_" + str(randi() % 10000),
+		"name": name_text,
+		"email": email_text,
+		"initial": name_text.substr(0, 1).to_upper(),
+		"avatar_color": Color(0.26, 0.52, 0.96),
+		"default_coins": 2500,
+		"default_gems": 100,
+		"level": 5,
+		"xp": 350
+	}
+	_on_select_account(custom_acc)
+
+
+func _on_select_account(acc: Dictionary) -> void:
+	if _is_authenticating:
+		return
+	_is_authenticating = true
+	_selected_account = acc
+
+	# Show loading overlay
+	_loading_panel.visible = true
+	_loading_label.text = "Connecting to Google as %s..." % acc.get("name")
+
+	# Realistic short authentication delay for authentic feel
+	await get_tree().create_timer(0.65).timeout
+
+	_loading_label.text = "Google Account verified! Welcome, %s!" % acc.get("name")
+	UserProfile.login_with_google(acc)
+
+	await get_tree().create_timer(0.45).timeout
+
+	# Transition to Lobby scene
+	get_tree().change_scene_to_file("res://Lobby.tscn")

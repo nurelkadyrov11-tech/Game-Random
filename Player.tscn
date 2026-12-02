@@ -1,0 +1,328 @@
+[gd_scene load_steps=25 format=3 uid="uid://c4n3q7vx89m2l"]
+
+[ext_resource type="Script" path="res://Player.gd" id="1_player"]
+
+; ── Collision ─────────────────────────────────────────────────────────────────
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_col"]
+radius = 0.44
+height = 1.95
+
+; ── Roblox "Bright Yellow" skin material (Head, Stud, Arms) ───────────────────
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_skin"]
+albedo_color = Color(1, 0.84, 0, 1)
+metallic = 0.03
+roughness = 0.35
+
+; ── Roblox "Bright Blue" shirt material (Torso) ──────────────────────────────
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_shirt"]
+albedo_color = Color(0.05, 0.42, 0.78, 1)
+metallic = 0.03
+roughness = 0.35
+
+; ── Roblox "Classic Green" pants material (Legs) ─────────────────────────────
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pants"]
+albedo_color = Color(0.16, 0.54, 0.26, 1)
+metallic = 0.03
+roughness = 0.35
+
+; ── Face material (black eyes & smile) ────────────────────────────────────────
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_face"]
+albedo_color = Color(0.08, 0.08, 0.08, 1)
+roughness = 0.7
+
+; ── Eye shine highlight material (white) ─────────────────────────────────────
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_shine"]
+albedo_color = Color(1, 1, 1, 1)
+roughness = 0.2
+
+; ── Gun dark metal material ──────────────────────────────────────────────────
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gun_dark"]
+albedo_color = Color(0.14, 0.15, 0.18, 1)
+metallic = 0.85
+roughness = 0.3
+
+; ── Gun barrel material ──────────────────────────────────────────────────────
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gun_metal"]
+albedo_color = Color(0.3, 0.32, 0.36, 1)
+metallic = 0.9
+roughness = 0.25
+
+; ── Gun cyan accent material ─────────────────────────────────────────────────
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gun_accent"]
+albedo_color = Color(0, 0.75, 1, 1)
+emission_enabled = true
+emission = Color(0, 0.65, 1, 1)
+emission_energy_multiplier = 2.5
+
+; ── Gun red optic reticle & laser lens material ──────────────────────────────
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gun_red"]
+albedo_color = Color(1, 0.1, 0.1, 1)
+emission_enabled = true
+emission = Color(1, 0.1, 0.1, 1)
+emission_energy_multiplier = 4.0
+
+; ── Laser beam unshaded red material (high visibility) ──────────────────────
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_laser_red"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(1, 0.05, 0.05, 0.95)
+
+; ── Laser dot unshaded bright red material ──────────────────────────────────
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_laser_dot"]
+shading_mode = 0
+albedo_color = Color(1, 0.15, 0.15, 1)
+
+; ── MESHES ───────────────────────────────────────────────────────────────────
+[sub_resource type="BoxMesh" id="BoxMesh_head"]
+material = SubResource("StandardMaterial3D_skin")
+size = Vector3(0.48, 0.44, 0.44)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_stud"]
+material = SubResource("StandardMaterial3D_skin")
+top_radius = 0.11
+bottom_radius = 0.11
+height = 0.08
+radial_segments = 20
+
+[sub_resource type="BoxMesh" id="BoxMesh_torso"]
+material = SubResource("StandardMaterial3D_shirt")
+size = Vector3(0.76, 0.76, 0.38)
+
+[sub_resource type="BoxMesh" id="BoxMesh_limb"]
+material = SubResource("StandardMaterial3D_skin")
+size = Vector3(0.38, 0.76, 0.38)
+
+[sub_resource type="BoxMesh" id="BoxMesh_leg"]
+material = SubResource("StandardMaterial3D_pants")
+size = Vector3(0.38, 0.76, 0.38)
+
+[sub_resource type="BoxMesh" id="BoxMesh_eye"]
+material = SubResource("StandardMaterial3D_face")
+size = Vector3(0.07, 0.08, 0.005)
+
+[sub_resource type="BoxMesh" id="BoxMesh_shine"]
+material = SubResource("StandardMaterial3D_shine")
+size = Vector3(0.025, 0.025, 0.005)
+
+[sub_resource type="BoxMesh" id="BoxMesh_smile_center"]
+material = SubResource("StandardMaterial3D_face")
+size = Vector3(0.16, 0.032, 0.005)
+
+[sub_resource type="BoxMesh" id="BoxMesh_smile_corner"]
+material = SubResource("StandardMaterial3D_face")
+size = Vector3(0.035, 0.045, 0.005)
+
+[sub_resource type="BoxMesh" id="BoxMesh_laser_beam"]
+material = SubResource("StandardMaterial3D_laser_red")
+size = Vector3(0.024, 0.024, 1)
+
+[sub_resource type="SphereMesh" id="SphereMesh_laser_dot"]
+material = SubResource("StandardMaterial3D_laser_dot")
+radius = 0.065
+height = 0.13
+
+[sub_resource type="TorusMesh" id="TorusMesh_laser_ring"]
+material = SubResource("StandardMaterial3D_laser_dot")
+inner_radius = 0.07
+outer_radius = 0.11
+rings = 16
+ring_segments = 8
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_spring"]
+radius = 0.2
+
+; ══════════════════════════════════════════════════════════════════════════════
+;  NODE TREE
+; ══════════════════════════════════════════════════════════════════════════════
+
+[node name="Player" type="CharacterBody3D"]
+collision_layer = 2
+collision_mask = 1
+script = ExtResource("1_player")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.98, 0)
+shape = SubResource("CapsuleShape3D_col")
+
+; ── CHARACTER MESH (yaw-aligned with crosshair target) ───────────────────────
+[node name="CharacterMesh" type="Node3D" parent="."]
+
+; ── TORSO (Roblox Bright Blue) ───────────────────────────────────────────────
+[node name="Torso" type="MeshInstance3D" parent="CharacterMesh"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.14, 0)
+mesh = SubResource("BoxMesh_torso")
+
+; ── HEAD PIVOT & ICONIC ROBLOX FACE ──────────────────────────────────────────
+[node name="HeadPivot" type="Node3D" parent="CharacterMesh"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.52, 0)
+
+[node name="Head" type="MeshInstance3D" parent="CharacterMesh/HeadPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.22, 0)
+mesh = SubResource("BoxMesh_head")
+
+; The defining Roblox feature: cylinder head stud on top
+[node name="HeadStud" type="MeshInstance3D" parent="CharacterMesh/HeadPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.48, 0)
+mesh = SubResource("CylinderMesh_stud")
+
+; Classic Roblox Face: Left Eye & catchlight
+[node name="LeftEye" type="MeshInstance3D" parent="CharacterMesh/HeadPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.11, 0.24, -0.223)
+mesh = SubResource("BoxMesh_eye")
+
+[node name="LeftEyeShine" type="MeshInstance3D" parent="CharacterMesh/HeadPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.095, 0.26, -0.225)
+mesh = SubResource("BoxMesh_shine")
+
+; Classic Roblox Face: Right Eye & catchlight
+[node name="RightEye" type="MeshInstance3D" parent="CharacterMesh/HeadPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.11, 0.24, -0.223)
+mesh = SubResource("BoxMesh_eye")
+
+[node name="RightEyeShine" type="MeshInstance3D" parent="CharacterMesh/HeadPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.125, 0.26, -0.225)
+mesh = SubResource("BoxMesh_shine")
+
+; Classic Roblox Smirk/Smile
+[node name="SmileCenter" type="MeshInstance3D" parent="CharacterMesh/HeadPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.11, -0.223)
+mesh = SubResource("BoxMesh_smile_center")
+
+[node name="SmileLeft" type="MeshInstance3D" parent="CharacterMesh/HeadPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.085, 0.125, -0.223)
+mesh = SubResource("BoxMesh_smile_corner")
+
+[node name="SmileRight" type="MeshInstance3D" parent="CharacterMesh/HeadPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.085, 0.125, -0.223)
+mesh = SubResource("BoxMesh_smile_corner")
+
+; ── LEFT ARM (Shoulder Pivot) ────────────────────────────────────────────────
+[node name="LeftArmPivot" type="Node3D" parent="CharacterMesh"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.57, 1.45, 0)
+
+[node name="LeftArmMesh" type="MeshInstance3D" parent="CharacterMesh/LeftArmPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.38, 0)
+mesh = SubResource("BoxMesh_limb")
+
+; ── RIGHT ARM (Shoulder Pivot) ───────────────────────────────────────────────
+[node name="RightArmPivot" type="Node3D" parent="CharacterMesh"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.57, 1.45, 0)
+
+[node name="RightArmMesh" type="MeshInstance3D" parent="CharacterMesh/RightArmPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.38, 0)
+mesh = SubResource("BoxMesh_limb")
+
+; ── HIGH-MOUNTED GUN & LASER (at chest/eye level for clear aim visibility) ──
+[node name="Gun" type="Node3D" parent="CharacterMesh"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.52, 1.45, -0.65)
+
+; Main receiver body
+[node name="Receiver" type="MeshInstance3D" parent="CharacterMesh/Gun"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.05)
+mesh = SubResource("BoxMesh_limb")
+mesh:size = Vector3(0.1, 0.14, 0.36)
+mesh:material = SubResource("StandardMaterial3D_gun_dark")
+
+; Pistol grip into Roblox hand
+[node name="Grip" type="MeshInstance3D" parent="CharacterMesh/Gun"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.12, 0.05)
+mesh = SubResource("BoxMesh_limb")
+mesh:size = Vector3(0.07, 0.16, 0.08)
+mesh:material = SubResource("StandardMaterial3D_gun_dark")
+
+; Extended forward barrel
+[node name="Barrel" type="MeshInstance3D" parent="CharacterMesh/Gun"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, -0.34)
+mesh = SubResource("BoxMesh_limb")
+mesh:size = Vector3(0.065, 0.065, 0.28)
+mesh:material = SubResource("StandardMaterial3D_gun_metal")
+
+; Tactical muzzle brake
+[node name="MuzzleBrake" type="MeshInstance3D" parent="CharacterMesh/Gun"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, -0.5)
+mesh = SubResource("BoxMesh_limb")
+mesh:size = Vector3(0.085, 0.085, 0.06)
+mesh:material = SubResource("StandardMaterial3D_gun_dark")
+
+; Bullet muzzle exit
+[node name="Muzzle" type="Marker3D" parent="CharacterMesh/Gun"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, -0.55)
+
+; HIGH-MOUNTED TACTICAL LASER MODULE (Top of gun, at eye line for optimal aiming sight)
+[node name="LaserModule" type="MeshInstance3D" parent="CharacterMesh/Gun"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.11, -0.2)
+mesh = SubResource("BoxMesh_limb")
+mesh:size = Vector3(0.05, 0.05, 0.14)
+mesh:material = SubResource("StandardMaterial3D_gun_dark")
+
+; Glowing red laser aperture lens
+[node name="LaserLens" type="MeshInstance3D" parent="CharacterMesh/Gun"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.11, -0.275)
+mesh = SubResource("BoxMesh_limb")
+mesh:size = Vector3(0.035, 0.035, 0.01)
+mesh:material = SubResource("StandardMaterial3D_gun_red")
+
+; Laser beam origin marker (elevated at eye level)
+[node name="LaserEmitter" type="Marker3D" parent="CharacterMesh/Gun"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.11, -0.285)
+
+; Magazine with neon accent
+[node name="Magazine" type="MeshInstance3D" parent="CharacterMesh/Gun"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.15, -0.06)
+mesh = SubResource("BoxMesh_limb")
+mesh:size = Vector3(0.065, 0.16, 0.09)
+mesh:material = SubResource("StandardMaterial3D_gun_accent")
+
+; ── LEGS (Hip Pivots & Roblox Bright Green pants) ────────────────────────────
+[node name="LeftLegPivot" type="Node3D" parent="CharacterMesh"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.19, 0.76, 0)
+
+[node name="LeftLegMesh" type="MeshInstance3D" parent="CharacterMesh/LeftLegPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.38, 0)
+mesh = SubResource("BoxMesh_leg")
+
+[node name="RightLegPivot" type="Node3D" parent="CharacterMesh"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.19, 0.76, 0)
+
+[node name="RightLegMesh" type="MeshInstance3D" parent="CharacterMesh/RightLegPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.38, 0)
+mesh = SubResource("BoxMesh_leg")
+
+; ── DYNAMIC HIGH-VISIBILITY LASER BEAM & IMPACT DOT ─────────────────────────
+[node name="LaserBeam" type="MeshInstance3D" parent="."]
+top_level = true
+mesh = SubResource("BoxMesh_laser_beam")
+
+[node name="LaserDot" type="Node3D" parent="."]
+top_level = true
+
+[node name="DotMesh" type="MeshInstance3D" parent="LaserDot"]
+mesh = SubResource("SphereMesh_laser_dot")
+
+[node name="DotRing" type="MeshInstance3D" parent="LaserDot"]
+mesh = SubResource("TorusMesh_laser_ring")
+
+[node name="DotLight" type="OmniLight3D" parent="LaserDot"]
+light_color = Color(1, 0.15, 0.15, 1)
+light_energy = 3.5
+omni_range = 1.8
+
+; ── CAMERA RIG (Elevated High-Angle: between Third-Person and Bird's Eye) ──
+[node name="CameraPivot" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.2, 0)
+
+[node name="SpringArm3D" type="SpringArm3D" parent="CameraPivot"]
+transform = Transform3D(1, 0, 0, 0, 0.819152, 0.573576, 0, -0.573576, 0.819152, 0.25, 0.8, 0)
+shape = SubResource("SphereShape3D_spring")
+spring_length = 5.8
+margin = 0.2
+
+[node name="Camera3D" type="Camera3D" parent="CameraPivot/SpringArm3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 5.8)
+current = true
+fov = 68.0
+
+[node name="AimRayCast3D" type="RayCast3D" parent="CameraPivot/SpringArm3D/Camera3D"]
+target_position = Vector3(0, 0, -1000)
+collision_mask = 1
+

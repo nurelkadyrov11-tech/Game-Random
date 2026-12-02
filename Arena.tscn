@@ -1,0 +1,144 @@
+[gd_scene format=3 uid="uid://b8y1w4q3x2m5k"]
+
+[ext_resource type="Script" path="res://Arena.gd" id="1_arena"]
+[ext_resource type="PackedScene" uid="uid://c4n3q7vx89m2l" path="res://Player.tscn" id="2_player"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
+sky_top_color = Color(0.24, 0.36, 0.58, 1)
+sky_horizon_color = Color(0.7, 0.76, 0.84, 1)
+ground_bottom_color = Color(0.12, 0.14, 0.18, 1)
+ground_horizon_color = Color(0.48, 0.52, 0.6, 1)
+sun_angle_max = 35.0
+
+[sub_resource type="Sky" id="Sky_env"]
+sky_material = SubResource("ProceduralSkyMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 2
+sky = SubResource("Sky_env")
+tonemap_mode = 2
+tonemap_white = 1.15
+ssao_enabled = true
+glow_enabled = true
+glow_intensity = 0.75
+glow_bloom = 0.15
+fog_enabled = true
+fog_light_color = Color(0.64, 0.7, 0.78, 1)
+fog_density = 0.002
+
+; ── Concentric Concrete Floor Materials (Inspired by Sketchfab Arena 4) ──
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_floor_outer"]
+albedo_color = Color(0.58, 0.6, 0.63, 1)
+metallic = 0.05
+roughness = 0.7
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_floor_outer"]
+material = SubResource("StandardMaterial3D_floor_outer")
+top_radius = 1.0
+bottom_radius = 1.0
+height = 1.0
+radial_segments = 64
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_floor_mid"]
+albedo_color = Color(0.38, 0.4, 0.44, 1)
+metallic = 0.05
+roughness = 0.65
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_floor_mid"]
+material = SubResource("StandardMaterial3D_floor_mid")
+top_radius = 1.0
+bottom_radius = 1.0
+height = 1.0
+radial_segments = 64
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_floor_inner"]
+albedo_color = Color(0.22, 0.23, 0.26, 1)
+metallic = 0.08
+roughness = 0.6
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_floor_inner"]
+material = SubResource("StandardMaterial3D_floor_inner")
+top_radius = 1.0
+bottom_radius = 1.0
+height = 1.0
+radial_segments = 64
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_floor"]
+height = 1.0
+radius = 1.0
+
+[node name="Arena" type="Node3D"]
+script = ExtResource("1_arena")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_main")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.766044, -0.422618, 0.48481, 0, 0.75471, 0.656059, -0.642788, -0.50257, 0.578142, 0, 16, 0)
+light_color = Color(1, 0.96, 0.9, 1)
+light_energy = 1.55
+shadow_enabled = true
+shadow_bias = 0.04
+
+[node name="FillLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(-0.866025, -0.25, -0.433013, 0, 0.866025, -0.5, 0.5, -0.433013, -0.75, 0, 10, 0)
+light_color = Color(0.68, 0.78, 0.94, 1)
+light_energy = 0.42
+shadow_enabled = false
+
+[node name="Platform" type="StaticBody3D" parent="."]
+transform = Transform3D(16, 0, 0, 0, 1, 0, 0, 0, 16, 0, -0.5, 0)
+collision_layer = 1
+
+[node name="OuterFloorMesh" type="MeshInstance3D" parent="Platform"]
+mesh = SubResource("CylinderMesh_floor_outer")
+
+[node name="MidFloorMesh" type="MeshInstance3D" parent="Platform"]
+transform = Transform3D(0.68, 0, 0, 0, 1.002, 0, 0, 0, 0.68, 0, 0.001, 0)
+mesh = SubResource("CylinderMesh_floor_mid")
+
+[node name="InnerFloorMesh" type="MeshInstance3D" parent="Platform"]
+transform = Transform3D(0.36, 0, 0, 0, 1.004, 0, 0, 0, 0.36, 0, 0.002, 0)
+mesh = SubResource("CylinderMesh_floor_inner")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Platform"]
+shape = SubResource("CylinderShape3D_floor")
+
+[node name="Walls" type="Node3D" parent="."]
+
+[node name="Gates" type="Node3D" parent="."]
+
+[node name="SpawnPoints" type="Node3D" parent="."]
+
+[node name="SpawnPoint_0" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 9.5)
+
+[node name="SpawnPoint_1" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.58, 0.1, 7.69)
+
+[node name="SpawnPoint_2" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.03, 0.1, 2.94)
+
+[node name="SpawnPoint_3" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.03, 0.1, -2.94)
+
+[node name="SpawnPoint_4" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.58, 0.1, -7.69)
+
+[node name="SpawnPoint_5" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, -9.5)
+
+[node name="SpawnPoint_6" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.58, 0.1, -7.69)
+
+[node name="SpawnPoint_7" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.03, 0.1, -2.94)
+
+[node name="SpawnPoint_8" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.03, 0.1, 2.94)
+
+[node name="SpawnPoint_9" type="Marker3D" parent="SpawnPoints"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.58, 0.1, 7.69)
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 4.5)
