@@ -88,6 +88,7 @@ func _ready() -> void:
 		laser_beam.mesh = laser_beam.mesh.duplicate()
 
 	_force_laser_red()
+	_apply_profile_cosmetics()
 
 	_save_initial_transforms()
 	_create_muzzle_flash()
@@ -117,6 +118,97 @@ func _force_laser_red() -> void:
 				dot_mat.albedo_color = Color(1.0, 0.1, 0.1, 1.0)
 				child.mesh = child.mesh.duplicate()
 				child.mesh.material = dot_mat
+
+
+func _apply_profile_cosmetics() -> void:
+	if not UserProfile:
+		return
+
+	var costume: Dictionary = UserProfile.get_active_costume_data()
+	var skin_col: Color = costume.get("skin_color", Color(1.0, 0.84, 0.0))
+	var shirt_col: Color = costume.get("shirt_color", Color(0.05, 0.42, 0.78))
+	var pants_col: Color = costume.get("pants_color", Color(0.16, 0.54, 0.26))
+
+	var skin_mat := StandardMaterial3D.new()
+	skin_mat.albedo_color = skin_col
+	skin_mat.metallic = 0.05
+	skin_mat.roughness = 0.35
+
+	var head := get_node_or_null("CharacterMesh/HeadPivot/Head") as MeshInstance3D
+	if head:
+		head.material_override = skin_mat
+	var stud := get_node_or_null("CharacterMesh/HeadPivot/HeadStud") as MeshInstance3D
+	if stud:
+		stud.material_override = skin_mat
+	var left_arm := get_node_or_null("CharacterMesh/LeftArmPivot/LeftArmMesh") as MeshInstance3D
+	if left_arm:
+		left_arm.material_override = skin_mat
+	var right_arm := get_node_or_null("CharacterMesh/RightArmPivot/RightArmMesh") as MeshInstance3D
+	if right_arm:
+		right_arm.material_override = skin_mat
+
+	var shirt_mat := StandardMaterial3D.new()
+	shirt_mat.albedo_color = shirt_col
+	shirt_mat.metallic = 0.08
+	shirt_mat.roughness = 0.35
+	if is_instance_valid(torso):
+		torso.material_override = shirt_mat
+
+	var pants_mat := StandardMaterial3D.new()
+	pants_mat.albedo_color = pants_col
+	pants_mat.metallic = 0.05
+	pants_mat.roughness = 0.35
+	var left_leg := get_node_or_null("CharacterMesh/LeftLegPivot/LeftLegMesh") as MeshInstance3D
+	if left_leg:
+		left_leg.material_override = pants_mat
+	var right_leg := get_node_or_null("CharacterMesh/RightLegPivot/RightLegMesh") as MeshInstance3D
+	if right_leg:
+		right_leg.material_override = pants_mat
+
+	# Gun skin & laser color
+	var gun_skin: Dictionary = UserProfile.get_active_gun_skin_data()
+	var gun_body_col: Color = gun_skin.get("gun_body_color", Color(0.14, 0.15, 0.18))
+	var gun_accent_col: Color = gun_skin.get("gun_accent_color", Color(1.0, 0.15, 0.15))
+	var laser_col: Color = gun_skin.get("laser_color", Color(1.0, 0.05, 0.05, 0.85))
+
+	var body_mat := StandardMaterial3D.new()
+	body_mat.albedo_color = gun_body_col
+	body_mat.metallic = 0.85
+	body_mat.roughness = 0.3
+	for part_name in ["Receiver", "Grip", "MuzzleBrake", "LaserModule"]:
+		var part := get_node_or_null("CharacterMesh/Gun/" + part_name) as MeshInstance3D
+		if part:
+			part.material_override = body_mat
+
+	var mag_mat := StandardMaterial3D.new()
+	mag_mat.albedo_color = gun_accent_col
+	mag_mat.emission_enabled = true
+	mag_mat.emission = gun_accent_col
+	mag_mat.emission_energy_multiplier = 2.0
+	var mag := get_node_or_null("CharacterMesh/Gun/Magazine") as MeshInstance3D
+	if mag:
+		mag.material_override = mag_mat
+
+	var lens := get_node_or_null("CharacterMesh/Gun/LaserLens") as MeshInstance3D
+	if lens:
+		lens.material_override = mag_mat
+
+	if is_instance_valid(laser_beam) and laser_beam.mesh:
+		var beam_mat := StandardMaterial3D.new()
+		beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		beam_mat.albedo_color = Color(laser_col.r, laser_col.g, laser_col.b, 0.85)
+		laser_beam.mesh.material = beam_mat
+
+	if is_instance_valid(laser_dot):
+		for child in laser_dot.get_children():
+			if child is MeshInstance3D and child.mesh:
+				var dot_mat := StandardMaterial3D.new()
+				dot_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				dot_mat.albedo_color = Color(laser_col.r, laser_col.g, laser_col.b, 1.0)
+				child.mesh.material = dot_mat
+			elif child is OmniLight3D:
+				child.light_color = Color(laser_col.r, laser_col.g, laser_col.b, 1.0)
 
 
 func _save_initial_transforms() -> void:
@@ -451,7 +543,8 @@ func _update_laser_sight() -> void:
 # ══════════════════════════════════════════════════════════════════════════════
 
 func _auto_shoot_volley() -> void:
-	print("[Player] Firing single automatic shot!")
+	var spread_angles := GameManager.get_bullet_spread_angles()
+	print("[Player] Firing automatic shot! Bullets: %d (Round %d)" % [spread_angles.size(), GameManager.current_round])
 	if not _is_dead:
 		_fire_bullet()
 		_play_shoot_animation()
@@ -459,18 +552,28 @@ func _auto_shoot_volley() -> void:
 
 func _fire_bullet() -> void:
 	var body_y: float = global_position.y + 1.25
-	var bullet: Area3D = _bullet_scene.instantiate()
-
 	var spawn_pos := Vector3(muzzle.global_position.x, body_y, muzzle.global_position.z)
 	var shoot_target := _locked_aim_point if _locked_aim_point != Vector3.ZERO else _aim_point
 	shoot_target.y = body_y
 
-	var shoot_dir := (shoot_target - spawn_pos).normalized()
-	bullet.direction = shoot_dir
-	bullet.shooter = self
+	var base_dir := (shoot_target - spawn_pos)
+	base_dir.y = 0.0
+	if base_dir.length_squared() < 0.001:
+		base_dir = -character_mesh.global_transform.basis.z
+		base_dir.y = 0.0
+	base_dir = base_dir.normalized()
 
 	var scene := get_tree().current_scene
-	if is_instance_valid(scene):
+	if not is_instance_valid(scene):
+		return
+
+	var spread_angles := GameManager.get_bullet_spread_angles()
+	for angle in spread_angles:
+		var bullet: Area3D = _bullet_scene.instantiate()
+		var shoot_dir := base_dir.rotated(Vector3.UP, angle).normalized()
+		bullet.direction = shoot_dir
+		bullet.shooter = self
+
 		scene.add_child(bullet)
 		bullet.global_position = spawn_pos
 		if shoot_dir.length_squared() > 0.001:

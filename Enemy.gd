@@ -539,17 +539,25 @@ func _fire_at(target_pos: Vector3) -> void:
 	if not is_instance_valid(muzzle):
 		return
 
-	var bullet: Area3D = _bullet_scene.instantiate()
 	var spawn_pos := muzzle.global_position
-
-	var shoot_dir := (target_pos - spawn_pos).normalized()
-	shoot_dir.y = 0.0
-	shoot_dir = shoot_dir.normalized()
-	bullet.direction = shoot_dir
-	bullet.shooter = self
+	var base_dir := (target_pos - spawn_pos)
+	base_dir.y = 0.0
+	if base_dir.length_squared() < 0.001:
+		base_dir = -character_mesh.global_transform.basis.z
+		base_dir.y = 0.0
+	base_dir = base_dir.normalized()
 
 	var scene := get_tree().current_scene
-	if is_instance_valid(scene):
+	if not is_instance_valid(scene):
+		return
+
+	var spread_angles := GameManager.get_bullet_spread_angles()
+	for angle in spread_angles:
+		var bullet: Area3D = _bullet_scene.instantiate()
+		var shoot_dir := base_dir.rotated(Vector3.UP, angle).normalized()
+		bullet.direction = shoot_dir
+		bullet.shooter = self
+
 		scene.add_child(bullet)
 		bullet.global_position = spawn_pos
 		if shoot_dir.length_squared() > 0.001:

@@ -22,8 +22,8 @@ var gun_lens_mesh: MeshInstance3D
 
 # Idle animation
 var _anim_time: float = 0.0
-var _base_rotation: float = 0.0
-var auto_rotate: bool = true
+var _base_rotation: float = PI
+var auto_rotate: bool = false
 
 
 func _ready() -> void:
@@ -40,65 +40,43 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_anim_time += delta
-	if auto_rotate and is_instance_valid(character_root):
-		character_root.rotation.y += delta * 0.45
+	if is_instance_valid(character_root):
+		if auto_rotate:
+			character_root.rotation.y += delta * 0.45
+		else:
+			character_root.rotation.y = _base_rotation + sin(_anim_time * 0.9) * 0.04
 
 	# Subtle idle breathing motion
 	if is_instance_valid(torso_mesh):
-		var breathe: float = sin(_anim_time * 2.2) * 0.015
+		var breathe: float = sin(_anim_time * 2.2) * 0.012
 		torso_mesh.position.y = 1.14 + breathe
 	if is_instance_valid(head_mesh):
-		var breathe_head: float = sin(_anim_time * 2.2) * 0.018
+		var breathe_head: float = sin(_anim_time * 2.2) * 0.015
 		head_mesh.get_parent().position.y = 1.52 + breathe_head
 
 
 func _build_podium() -> void:
-	# Base disc
+	# Tan/beige bunker floor mat under the character (matching the photo)
 	podium_mesh = MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
-	cyl.top_radius = 1.4
-	cyl.bottom_radius = 1.5
-	cyl.height = 0.22
-	cyl.radial_segments = 36
+	cyl.top_radius = 1.55
+	cyl.bottom_radius = 1.55
+	cyl.height = 0.02
+	cyl.radial_segments = 40
 	podium_mesh.mesh = cyl
-	podium_mesh.position = Vector3(0.0, 0.11, 0.0)
+	podium_mesh.position = Vector3(0.0, 0.01, 0.15)
 
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.12, 0.14, 0.18)
-	mat.metallic = 0.8
-	mat.roughness = 0.25
+	mat.albedo_color = Color(0.56, 0.51, 0.42)
+	mat.roughness = 0.92
 	podium_mesh.material_override = mat
 	add_child(podium_mesh)
-
-	# Glowing neon rim ring
-	var rim := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = 1.35
-	torus.outer_radius = 1.43
-	torus.rings = 36
-	rim.mesh = torus
-	rim.position = Vector3(0.0, 0.22, 0.0)
-
-	var rim_mat := StandardMaterial3D.new()
-	rim_mat.albedo_color = Color(0.0, 0.85, 1.0)
-	rim_mat.emission_enabled = true
-	rim_mat.emission = Color(0.0, 0.8, 1.0)
-	rim_mat.emission_energy_multiplier = 3.5
-	rim.material_override = rim_mat
-	add_child(rim)
-
-	# Uplight on avatar
-	var light := OmniLight3D.new()
-	light.position = Vector3(0.0, 0.35, 0.0)
-	light.light_color = Color(0.2, 0.7, 1.0)
-	light.light_energy = 2.0
-	light.omni_range = 3.5
-	add_child(light)
 
 
 func _build_roblox_avatar() -> void:
 	character_root = Node3D.new()
 	character_root.name = "CharacterRoot"
+	character_root.rotation.y = _base_rotation
 	add_child(character_root)
 
 	# Torso
@@ -153,7 +131,7 @@ func _build_roblox_avatar() -> void:
 	right_eye.position = Vector3(0.11, 0.24, -0.223)
 	head_pivot.add_child(right_eye)
 
-	# Smile
+	# Smile (classic Roblox curved smile)
 	var smile := MeshInstance3D.new()
 	var smile_box := BoxMesh.new()
 	smile_box.size = Vector3(0.16, 0.032, 0.005)
@@ -162,9 +140,24 @@ func _build_roblox_avatar() -> void:
 	smile.position = Vector3(0.0, 0.11, -0.223)
 	head_pivot.add_child(smile)
 
-	# Left Arm
+	var smile_l := MeshInstance3D.new()
+	var corner_box := BoxMesh.new()
+	corner_box.size = Vector3(0.035, 0.048, 0.005)
+	smile_l.mesh = corner_box
+	smile_l.material_override = face_mat
+	smile_l.position = Vector3(-0.088, 0.132, -0.223)
+	head_pivot.add_child(smile_l)
+
+	var smile_r := MeshInstance3D.new()
+	smile_r.mesh = corner_box
+	smile_r.material_override = face_mat
+	smile_r.position = Vector3(0.088, 0.132, -0.223)
+	head_pivot.add_child(smile_r)
+
+	# Left Arm (angled across chest holding rifle)
 	var left_arm_pivot := Node3D.new()
 	left_arm_pivot.position = Vector3(-0.57, 1.45, 0.0)
+	left_arm_pivot.rotation_degrees = Vector3(-42.0, -28.0, 12.0)
 	character_root.add_child(left_arm_pivot)
 
 	left_arm_mesh = MeshInstance3D.new()
@@ -174,10 +167,10 @@ func _build_roblox_avatar() -> void:
 	left_arm_mesh.position = Vector3(0.0, -0.38, 0.0)
 	left_arm_pivot.add_child(left_arm_mesh)
 
-	# Right Arm (Raised holding blaster)
+	# Right Arm (angled holding rifle grip)
 	var right_arm_pivot := Node3D.new()
 	right_arm_pivot.position = Vector3(0.57, 1.45, 0.0)
-	right_arm_pivot.rotation_degrees = Vector3(-25.0, 0.0, 0.0)
+	right_arm_pivot.rotation_degrees = Vector3(-48.0, 26.0, -10.0)
 	character_root.add_child(right_arm_pivot)
 
 	right_arm_mesh = MeshInstance3D.new()
@@ -207,37 +200,45 @@ func _build_roblox_avatar() -> void:
 	right_leg_mesh.position = Vector3(0.0, -0.38, 0.0)
 	right_leg_pivot.add_child(right_leg_mesh)
 
-	# ── Gun in Right Hand ──
+	# ── Tactical Rifle held across chest (matching photo) ──
 	gun_root = Node3D.new()
-	gun_root.position = Vector3(0.0, -0.65, -0.35)
-	gun_root.rotation_degrees = Vector3(25.0, 0.0, 0.0)
-	right_arm_pivot.add_child(gun_root)
+	gun_root.position = Vector3(0.04, 1.02, -0.36)
+	gun_root.rotation_degrees = Vector3(0.0, 82.0, -12.0)
+	character_root.add_child(gun_root)
 
 	gun_body_mesh = MeshInstance3D.new()
 	var body_box := BoxMesh.new()
-	body_box.size = Vector3(0.1, 0.14, 0.36)
+	body_box.size = Vector3(0.11, 0.16, 0.85)
 	gun_body_mesh.mesh = body_box
 	gun_root.add_child(gun_body_mesh)
 
 	gun_barrel_mesh = MeshInstance3D.new()
 	var barrel_box := BoxMesh.new()
-	barrel_box.size = Vector3(0.065, 0.065, 0.28)
+	barrel_box.size = Vector3(0.055, 0.055, 0.72)
 	gun_barrel_mesh.mesh = barrel_box
-	gun_barrel_mesh.position = Vector3(0.0, 0.01, -0.28)
+	gun_barrel_mesh.position = Vector3(0.0, 0.03, -0.74)
 	gun_root.add_child(gun_barrel_mesh)
+
+	var stock_mesh := MeshInstance3D.new()
+	var stock_box := BoxMesh.new()
+	stock_box.size = Vector3(0.08, 0.14, 0.44)
+	stock_mesh.mesh = stock_box
+	stock_mesh.position = Vector3(0.0, -0.02, 0.62)
+	gun_root.add_child(stock_mesh)
 
 	gun_accent_mesh = MeshInstance3D.new()
 	var mag_box := BoxMesh.new()
-	mag_box.size = Vector3(0.065, 0.16, 0.09)
+	mag_box.size = Vector3(0.07, 0.28, 0.11)
 	gun_accent_mesh.mesh = mag_box
-	gun_accent_mesh.position = Vector3(0.0, -0.14, 0.0)
+	gun_accent_mesh.position = Vector3(0.0, -0.20, -0.10)
+	gun_accent_mesh.rotation_degrees = Vector3(12.0, 0.0, 0.0)
 	gun_root.add_child(gun_accent_mesh)
 
 	gun_lens_mesh = MeshInstance3D.new()
 	var lens_box := BoxMesh.new()
-	lens_box.size = Vector3(0.04, 0.04, 0.02)
+	lens_box.size = Vector3(0.06, 0.08, 0.18)
 	gun_lens_mesh.mesh = lens_box
-	gun_lens_mesh.position = Vector3(0.0, 0.10, -0.20)
+	gun_lens_mesh.position = Vector3(0.0, 0.12, -0.08)
 	gun_root.add_child(gun_lens_mesh)
 
 

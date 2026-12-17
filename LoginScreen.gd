@@ -5,9 +5,13 @@ extends Control
 ## to log into Cyber Roblox Arena.
 
 var _accounts_container: VBoxContainer
-var _custom_account_box: VBoxContainer
+var _choose_tab_btn: Button
+var _login_tab_btn: Button
+var _choose_tab_box: VBoxContainer
+var _login_tab_box: VBoxContainer
 var _custom_name_input: LineEdit
 var _custom_email_input: LineEdit
+var _custom_error_label: Label
 var _loading_panel: PanelContainer
 var _loading_label: Label
 var _spinner_rect: ColorRect
@@ -142,66 +146,100 @@ func _build_ui() -> void:
 	sep.add_theme_stylebox_override("separator", sep_style)
 	card_content.add_child(sep)
 
-	# --- List of Google Accounts ---
+	# --- 2 Tabs: Choose Account | Log In / Sign Up ---
+	var tab_row := HBoxContainer.new()
+	tab_row.add_theme_constant_override("separation", 8)
+	card_content.add_child(tab_row)
+
+	_choose_tab_btn = Button.new()
+	_choose_tab_btn.text = "👤 Choose Account"
+	_choose_tab_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_choose_tab_btn.custom_minimum_size = Vector2(0, 38)
+	_choose_tab_btn.pressed.connect(func(): _switch_auth_tab("choose"))
+	tab_row.add_child(_choose_tab_btn)
+
+	_login_tab_btn = Button.new()
+	_login_tab_btn.text = "➕ Log In / Sign Up"
+	_login_tab_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_login_tab_btn.custom_minimum_size = Vector2(0, 38)
+	_login_tab_btn.pressed.connect(func(): _switch_auth_tab("login"))
+	tab_row.add_child(_login_tab_btn)
+
+	# --- TAB 1: Choose Saved Google Account ---
+	_choose_tab_box = VBoxContainer.new()
+	_choose_tab_box.add_theme_constant_override("separation", 10)
+	card_content.add_child(_choose_tab_box)
+
+	var acc_scroll := ScrollContainer.new()
+	acc_scroll.custom_minimum_size = Vector2(0, 235)
+	acc_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_choose_tab_box.add_child(acc_scroll)
+
 	_accounts_container = VBoxContainer.new()
+	_accounts_container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_accounts_container.add_theme_constant_override("separation", 10)
-	card_content.add_child(_accounts_container)
+	acc_scroll.add_child(_accounts_container)
 
-	for acc in UserProfile.GOOGLE_ACCOUNTS:
-		var acc_btn := _create_account_button(acc)
-		_accounts_container.add_child(acc_btn)
+	_refresh_accounts_list()
 
-	# --- "Use another account" button ---
-	var other_btn := Button.new()
-	other_btn.text = "➕  Use another Google account"
-	other_btn.custom_minimum_size = Vector2(0, 42)
-	var other_style := StyleBoxFlat.new()
-	other_style.bg_color = Color(0.16, 0.20, 0.28, 0.6)
-	other_style.set_corner_radius_all(8)
-	other_style.border_width_left = 1
-	other_style.border_width_top = 1
-	other_style.border_width_right = 1
-	other_style.border_width_bottom = 1
-	other_style.border_color = Color(0.3, 0.4, 0.55, 0.5)
-	other_style.content_margin_left = 14
-	other_style.content_margin_right = 14
-	other_btn.add_theme_stylebox_override("normal", other_style)
-	other_btn.add_theme_color_override("font_color", Color(0.0, 0.85, 1.0))
-	other_btn.pressed.connect(_toggle_custom_account_input)
-	card_content.add_child(other_btn)
-
-	# --- Custom Account Input Fields (Hidden by default) ---
-	_custom_account_box = VBoxContainer.new()
-	_custom_account_box.visible = false
-	_custom_account_box.add_theme_constant_override("separation", 8)
-	card_content.add_child(_custom_account_box)
+	# --- TAB 2: Log In / Sign Up with Google ---
+	_login_tab_box = VBoxContainer.new()
+	_login_tab_box.visible = false
+	_login_tab_box.add_theme_constant_override("separation", 10)
+	card_content.add_child(_login_tab_box)
 
 	var custom_title := Label.new()
-	custom_title.text = "Enter Custom Google Account:"
+	custom_title.text = "Log in with your Google Email or Sign Up a new account:"
+	custom_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	custom_title.add_theme_font_size_override("font_size", 13)
-	custom_title.add_theme_color_override("font_color", Color(0.9, 0.9, 0.9))
-	_custom_account_box.add_child(custom_title)
-
-	_custom_name_input = LineEdit.new()
-	_custom_name_input.placeholder_text = "Player Name (e.g. MasterGamer)"
-	_custom_name_input.custom_minimum_size = Vector2(0, 36)
-	_custom_account_box.add_child(_custom_name_input)
+	custom_title.add_theme_color_override("font_color", Color(0.85, 0.90, 0.98))
+	_login_tab_box.add_child(custom_title)
 
 	_custom_email_input = LineEdit.new()
-	_custom_email_input.placeholder_text = "Gmail (e.g. player@gmail.com)"
-	_custom_email_input.custom_minimum_size = Vector2(0, 36)
-	_custom_account_box.add_child(_custom_email_input)
+	_custom_email_input.placeholder_text = "Google Email (e.g. player@gmail.com)"
+	_custom_email_input.custom_minimum_size = Vector2(0, 40)
+	_login_tab_box.add_child(_custom_email_input)
+
+	_custom_name_input = LineEdit.new()
+	_custom_name_input.placeholder_text = "Player Name (for new account, optional if logging in)"
+	_custom_name_input.custom_minimum_size = Vector2(0, 40)
+	_login_tab_box.add_child(_custom_name_input)
+
+	_custom_error_label = Label.new()
+	_custom_error_label.visible = false
+	_custom_error_label.add_theme_font_size_override("font_size", 12)
+	_custom_error_label.add_theme_color_override("font_color", Color(1.0, 0.35, 0.35))
+	_login_tab_box.add_child(_custom_error_label)
 
 	var confirm_btn := Button.new()
-	confirm_btn.text = "✓ Sign In with this Account"
-	confirm_btn.custom_minimum_size = Vector2(0, 38)
+	confirm_btn.text = "✓ Log In / Sign Up with Google"
+	confirm_btn.custom_minimum_size = Vector2(0, 42)
 	var conf_style := StyleBoxFlat.new()
 	conf_style.bg_color = Color(0.18, 0.52, 0.95)
-	conf_style.set_corner_radius_all(6)
+	conf_style.set_corner_radius_all(8)
 	confirm_btn.add_theme_stylebox_override("normal", conf_style)
 	confirm_btn.add_theme_color_override("font_color", Color.WHITE)
 	confirm_btn.pressed.connect(_on_custom_account_confirm)
-	_custom_account_box.add_child(confirm_btn)
+	_login_tab_box.add_child(confirm_btn)
+
+	var google_web_btn := Button.new()
+	google_web_btn.text = "🌐 Open accounts.google.com in Browser"
+	google_web_btn.custom_minimum_size = Vector2(0, 36)
+	var gw_style := StyleBoxFlat.new()
+	gw_style.bg_color = Color(0.16, 0.20, 0.28, 0.9)
+	gw_style.set_corner_radius_all(8)
+	gw_style.border_width_left = 1
+	gw_style.border_width_top = 1
+	gw_style.border_width_right = 1
+	gw_style.border_width_bottom = 1
+	gw_style.border_color = Color(0.3, 0.4, 0.55, 0.6)
+	google_web_btn.add_theme_stylebox_override("normal", gw_style)
+	google_web_btn.add_theme_font_size_override("font_size", 12)
+	google_web_btn.add_theme_color_override("font_color", Color(0.75, 0.88, 1.0))
+	google_web_btn.pressed.connect(func(): OS.shell_open("https://accounts.google.com"))
+	_login_tab_box.add_child(google_web_btn)
+
+	_switch_auth_tab("choose")
 
 	# --- Loading / Authentication Status Overlay ---
 	_loading_panel = PanelContainer.new()
@@ -325,8 +363,9 @@ func _create_account_button(acc: Dictionary) -> Button:
 	info_vbox.add_child(email_lbl)
 
 	# Stats pill
+	var skins_count: int = acc.get("owned_costumes", ["classic_blue"]).size() + acc.get("owned_gun_skins", ["crimson_standard"]).size()
 	var badge_lbl := Label.new()
-	badge_lbl.text = "Lvl %d • %d 🪙" % [acc.get("level", 1), acc.get("default_coins", 2500)]
+	badge_lbl.text = "Lvl %d • %d 🪙 • %d Skins" % [acc.get("level", 1), acc.get("default_coins", 2500), skins_count]
 	badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	badge_lbl.add_theme_font_size_override("font_size", 12)
 	badge_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
@@ -361,30 +400,49 @@ func _create_google_icon_control() -> Control:
 	return container
 
 
-func _toggle_custom_account_input() -> void:
-	_custom_account_box.visible = not _custom_account_box.visible
+func _refresh_accounts_list() -> void:
+	for child in _accounts_container.get_children():
+		child.queue_free()
+	for acc in UserProfile.get_all_saved_accounts():
+		var acc_btn := _create_account_button(acc)
+		_accounts_container.add_child(acc_btn)
+
+
+func _switch_auth_tab(tab_name: String) -> void:
+	var is_choose := (tab_name == "choose")
+	_choose_tab_box.visible = is_choose
+	_login_tab_box.visible = not is_choose
+	if is_instance_valid(_custom_error_label):
+		_custom_error_label.visible = false
+
+	var active_style := StyleBoxFlat.new()
+	active_style.bg_color = Color(0.18, 0.52, 0.95)
+	active_style.set_corner_radius_all(8)
+
+	var inactive_style := StyleBoxFlat.new()
+	inactive_style.bg_color = Color(0.16, 0.19, 0.26)
+	inactive_style.set_corner_radius_all(8)
+
+	_choose_tab_btn.add_theme_stylebox_override("normal", active_style if is_choose else inactive_style)
+	_choose_tab_btn.add_theme_color_override("font_color", Color.WHITE if is_choose else Color(0.7, 0.76, 0.86))
+	_login_tab_btn.add_theme_stylebox_override("normal", inactive_style if is_choose else active_style)
+	_login_tab_btn.add_theme_color_override("font_color", Color(0.7, 0.76, 0.86) if is_choose else Color.WHITE)
 
 
 func _on_custom_account_confirm() -> void:
 	var name_text := _custom_name_input.text.strip_edges()
 	var email_text := _custom_email_input.text.strip_edges()
-	if name_text.is_empty():
-		name_text = "Gamer_" + str(randi() % 999)
-	if email_text.is_empty():
-		email_text = name_text.to_lower().replace(" ", "") + "@gmail.com"
+	var res := UserProfile.login_or_signup_google(name_text, email_text)
+	if not res.get("success", false):
+		if is_instance_valid(_custom_error_label):
+			_custom_error_label.text = str(res.get("message", "Invalid account details."))
+			_custom_error_label.visible = true
+		return
 
-	var custom_acc := {
-		"id": "google_custom_" + str(randi() % 10000),
-		"name": name_text,
-		"email": email_text,
-		"initial": name_text.substr(0, 1).to_upper(),
-		"avatar_color": Color(0.26, 0.52, 0.96),
-		"default_coins": 2500,
-		"default_gems": 100,
-		"level": 5,
-		"xp": 350
-	}
-	_on_select_account(custom_acc)
+	if is_instance_valid(_custom_error_label):
+		_custom_error_label.visible = false
+	var acc: Dictionary = res.get("account", {})
+	_on_select_account(acc)
 
 
 func _on_select_account(acc: Dictionary) -> void:

@@ -46,6 +46,7 @@ func _ready() -> void:
 
 	# Connect round lifecycle events
 	GameManager.round_countdown_started.connect(_on_round_countdown_started)
+	GameManager.start_match()
 
 
 func _setup_bird_eye_camera() -> void:

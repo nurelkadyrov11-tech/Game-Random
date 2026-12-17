@@ -10,6 +10,7 @@ signal costume_equipped(costume_id: String)
 signal gun_skin_equipped(gun_skin_id: String)
 signal team_updated(teammate_name: String, is_in_team: bool)
 signal daily_gift_claimed(day: int, reward_description: String)
+signal mode_selected(mode_id: String)
 
 # ══════════════════════════════════════════════════════════════════════════════
 #  GOOGLE ACCOUNTS CATALOG (Preset realistic Google accounts for login)
@@ -217,6 +218,52 @@ const DAILY_GIFTS: Array[Dictionary] = [
 ]
 
 # ══════════════════════════════════════════════════════════════════════════════
+#  GAME MODES CATALOG
+# ══════════════════════════════════════════════════════════════════════════════
+const GAME_MODES: Array[Dictionary] = [
+	{
+		"id": "classic",
+		"name": "Classic Arena",
+		"subtitle": "Standard Battle Royale • 10s Aim",
+		"description": "10 opponents on a shrinking arena. 2-way bullets unlock at Round 5, 3-way at Round 7.",
+		"countdown_seconds": 10,
+		"starting_round": 1,
+		"enemy_count": 10,
+		"accent_color": Color(1.0, 0.55, 0.12)
+	},
+	{
+		"id": "blitz",
+		"name": "Blitz Rush",
+		"subtitle": "Fast 5s Aim • Rapid Rounds",
+		"description": "Half the aim time! Move fast, lock aim quickly, and survive rapid shrinking rounds.",
+		"countdown_seconds": 5,
+		"starting_round": 1,
+		"enemy_count": 10,
+		"accent_color": Color(0.0, 0.85, 1.0)
+	},
+	{
+		"id": "twin_shot",
+		"name": "Twin Shot (Rnd 5+)",
+		"subtitle": "2-Way Spread From Start",
+		"description": "Jump straight into Round 5 with 2-way split bullets! Upgrades to 3-way at Round 7.",
+		"countdown_seconds": 8,
+		"starting_round": 5,
+		"enemy_count": 10,
+		"accent_color": Color(0.85, 0.35, 1.0)
+	},
+	{
+		"id": "triple_chaos",
+		"name": "Triple Chaos (Rnd 7+)",
+		"subtitle": "3-Way Spread • Max Power",
+		"description": "Starts at Round 7 with 3-way bullet volleys for everyone in the arena!",
+		"countdown_seconds": 8,
+		"starting_round": 7,
+		"enemy_count": 10,
+		"accent_color": Color(1.0, 0.25, 0.35)
+	}
+]
+
+# ══════════════════════════════════════════════════════════════════════════════
 #  ACTIVE USER STATE
 # ══════════════════════════════════════════════════════════════════════════════
 var is_logged_in: bool = false
@@ -239,6 +286,11 @@ var equipped_gun_skin: String = "crimson_standard"
 
 var daily_claim_day: int = 1
 var daily_claimed_today: bool = false
+
+# Selected Game Mode
+var selected_mode: String = "classic"
+var matches_played: int = 0
+var matches_won: int = 0
 
 # Team / Friends
 var teammate_name: String = ""
@@ -263,27 +315,178 @@ var pending_team_invites: Array[Dictionary] = [
 
 
 func _ready() -> void:
-	load_saved_profile()
+	_load_accounts_db()
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-#  AUTHENTICATION
+#  AUTHENTICATION & PER-ACCOUNT SAVES
 # ══════════════════════════════════════════════════════════════════════════════
+
+const ACCOUNTS_DB_PATH: String = "user://google_accounts_db.json"
+const SAVE_PATH: String = "user://user_profile_data.json"
+var _accounts_db: Dictionary = {}
+
+
+func _account_key(email: String) -> String:
+	return email.strip_edges().to_lower()
+
+
+func _seed_default_accounts() -> void:
+	for acc in GOOGLE_ACCOUNTS:
+		var key := _account_key(acc.get("email", ""))
+		if key.is_empty() or _accounts_db.has(key):
+			continue
+		var col: Color = acc.get("avatar_color", Color(0.26, 0.52, 0.96))
+		_accounts_db[key] = {
+			"id": acc.get("id", "google_" + key),
+			"email": acc.get("email", ""),
+			"name": acc.get("name", "Player"),
+			"initial": acc.get("initial", "P"),
+			"avatar_color_html": col.to_html(),
+			"coins": acc.get("default_coins", 2500),
+			"gems": acc.get("default_gems", 80),
+			"level": acc.get("level", 5),
+			"xp": acc.get("xp", 350),
+			"owned_costumes": ["classic_blue"],
+			"equipped_costume": "classic_blue",
+			"owned_gun_skins": ["crimson_standard"],
+			"equipped_gun_skin": "crimson_standard",
+			"daily_claim_day": 1,
+			"daily_claimed_today": false,
+			"selected_mode": "classic",
+			"matches_played": 0,
+			"matches_won": 0
+		}
+
+
+func get_all_saved_accounts() -> Array[Dictionary]:
+	if _accounts_db.is_empty():
+		_load_accounts_db()
+	var result: Array[Dictionary] = []
+	for key in _accounts_db.keys():
+		var rec: Dictionary = _accounts_db[key]
+		var col := Color.from_string(str(rec.get("avatar_color_html", "#4285F4")), Color(0.26, 0.52, 0.96))
+		var entry := rec.duplicate(true)
+		entry["avatar_color"] = col
+		entry["default_coins"] = rec.get("coins", 2500)
+		entry["default_gems"] = rec.get("gems", 100)
+		result.append(entry)
+	return result
+
+
+func register_google_account(name_str: String, email_str: String) -> Dictionary:
+	var clean_name := name_str.strip_edges()
+	var clean_email := email_str.strip_edges().to_lower()
+	if clean_name.is_empty():
+		return { "success": false, "message": "Please enter your player name." }
+	if clean_email.is_empty() or not ("@" in clean_email):
+		return { "success": false, "message": "Please enter a valid Google email (e.g. name@gmail.com)." }
+
+	var key := _account_key(clean_email)
+	if _accounts_db.has(key):
+		return { "success": false, "message": "This Google account already exists! Select it to sign in." }
+
+	var palette: Array[Color] = [
+		Color(0.26, 0.52, 0.96),
+		Color(0.92, 0.26, 0.21),
+		Color(0.06, 0.66, 0.38),
+		Color(0.96, 0.70, 0.08),
+		Color(0.62, 0.28, 0.92)
+	]
+	var chosen_col: Color = palette[clean_name.length() % palette.size()]
+	var new_rec := {
+		"id": "google_" + str(Time.get_unix_time_from_system()) + "_" + str(randi() % 1000),
+		"email": clean_email,
+		"name": clean_name.substr(0, 20),
+		"initial": clean_name.substr(0, 1).to_upper(),
+		"avatar_color_html": chosen_col.to_html(),
+		"avatar_color": chosen_col,
+		"coins": 2500,
+		"gems": 100,
+		"level": 1,
+		"xp": 0,
+		"owned_costumes": ["classic_blue"],
+		"equipped_costume": "classic_blue",
+		"owned_gun_skins": ["crimson_standard"],
+		"equipped_gun_skin": "crimson_standard",
+		"daily_claim_day": 1,
+		"daily_claimed_today": false,
+		"selected_mode": "classic",
+		"matches_played": 0,
+		"matches_won": 0
+	}
+	_accounts_db[key] = new_rec
+	_save_accounts_db()
+	login_with_google(new_rec)
+	return { "success": true, "account": new_rec }
+
+
+func login_or_signup_google(name_str: String, email_str: String) -> Dictionary:
+	var clean_email := email_str.strip_edges().to_lower()
+	if clean_email.is_empty() or not ("@" in clean_email):
+		return { "success": false, "message": "Please enter a valid Google email (e.g. name@gmail.com)." }
+
+	var key := _account_key(clean_email)
+	if _accounts_db.has(key):
+		var existing: Dictionary = _accounts_db[key]
+		login_with_google(existing)
+		return { "success": true, "account": existing, "created": false }
+
+	var clean_name := name_str.strip_edges()
+	if clean_name.is_empty():
+		clean_name = clean_email.split("@")[0].capitalize()
+	var res := register_google_account(clean_name, clean_email)
+	if res.get("success", false):
+		res["created"] = true
+	return res
+
 
 func login_with_google(account_data: Dictionary) -> void:
-	google_id = account_data.get("id", "google_custom")
-	google_email = account_data.get("email", "user@gmail.com")
-	player_name = account_data.get("name", "Gamer")
-	avatar_initial = account_data.get("initial", player_name.substr(0, 1).to_upper())
-	avatar_color = account_data.get("avatar_color", Color(0.26, 0.52, 0.96))
-	coins = account_data.get("default_coins", 2500)
-	gems = account_data.get("default_gems", 80)
-	level = account_data.get("level", 5)
-	xp = account_data.get("xp", 350)
+	var email_str: String = str(account_data.get("email", "user@gmail.com"))
+	var key := _account_key(email_str)
+	var saved: Dictionary = _accounts_db.get(key, {})
+	var src: Dictionary = saved if not saved.is_empty() else account_data
+
+	google_id = src.get("id", account_data.get("id", "google_custom"))
+	google_email = src.get("email", email_str)
+	player_name = src.get("name", account_data.get("name", "Gamer"))
+	avatar_initial = src.get("initial", player_name.substr(0, 1).to_upper())
+	if src.has("avatar_color_html"):
+		avatar_color = Color.from_string(str(src["avatar_color_html"]), Color(0.26, 0.52, 0.96))
+	else:
+		avatar_color = account_data.get("avatar_color", Color(0.26, 0.52, 0.96))
+
+	coins = int(src.get("coins", account_data.get("default_coins", 2500)))
+	gems = int(src.get("gems", account_data.get("default_gems", 80)))
+	level = int(src.get("level", account_data.get("level", 1)))
+	xp = int(src.get("xp", account_data.get("xp", 0)))
+
+	var saved_costumes = src.get("owned_costumes", ["classic_blue"])
+	if saved_costumes is Array and not saved_costumes.is_empty():
+		owned_costumes = Array(saved_costumes, TYPE_STRING, &"", null)
+	else:
+		owned_costumes = ["classic_blue"]
+	equipped_costume = str(src.get("equipped_costume", "classic_blue"))
+
+	var saved_guns = src.get("owned_gun_skins", ["crimson_standard"])
+	if saved_guns is Array and not saved_guns.is_empty():
+		owned_gun_skins = Array(saved_guns, TYPE_STRING, &"", null)
+	else:
+		owned_gun_skins = ["crimson_standard"]
+	equipped_gun_skin = str(src.get("equipped_gun_skin", "crimson_standard"))
+
+	daily_claim_day = int(src.get("daily_claim_day", 1))
+	daily_claimed_today = bool(src.get("daily_claimed_today", false))
+	selected_mode = str(src.get("selected_mode", "classic"))
+	matches_played = int(src.get("matches_played", 0))
+	matches_won = int(src.get("matches_won", 0))
+
 	is_logged_in = true
 	save_profile()
 	profile_updated.emit()
-	print("[UserProfile] Signed in with Google: %s (%s)" % [player_name, google_email])
+	print("[UserProfile] Signed in with Google: %s (%s) — %d coins, %d costumes, %d guns" % [
+		player_name, google_email, coins, owned_costumes.size(), owned_gun_skins.size()
+	])
 
 
 func logout() -> void:
@@ -376,6 +579,42 @@ func get_active_costume_data() -> Dictionary:
 
 func get_active_gun_skin_data() -> Dictionary:
 	return GUN_SKINS.get(equipped_gun_skin, GUN_SKINS["crimson_standard"])
+
+
+func select_mode(mode_id: String) -> void:
+	for mode in GAME_MODES:
+		if mode.get("id") == mode_id:
+			selected_mode = mode_id
+			save_profile()
+			mode_selected.emit(mode_id)
+			profile_updated.emit()
+			return
+
+
+func get_active_mode_data() -> Dictionary:
+	for mode in GAME_MODES:
+		if mode.get("id") == selected_mode:
+			return mode
+	return GAME_MODES[0]
+
+
+func add_rewards(coins_earned: int, xp_earned: int, won: bool = false) -> void:
+	coins += coins_earned
+	xp += xp_earned
+	while xp >= xp_max:
+		xp -= xp_max
+		level += 1
+	if won:
+		matches_won += 1
+	save_profile()
+	currency_updated.emit(coins, gems)
+	profile_updated.emit()
+
+
+func record_match_played() -> void:
+	matches_played += 1
+	save_profile()
+	profile_updated.emit()
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -479,18 +718,21 @@ func invite_friend_to_team(friend_name: String) -> void:
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-#  PERSISTENCE
+#  PERSISTENCE (PER-GOOGLE-ACCOUNT DATABASE)
 # ══════════════════════════════════════════════════════════════════════════════
-
-const SAVE_PATH: String = "user://user_profile_data.json"
 
 func save_profile() -> void:
 	var data := {
 		"is_logged_in": is_logged_in,
+		"id": google_id,
 		"google_id": google_id,
+		"email": google_email,
 		"google_email": google_email,
+		"name": player_name,
 		"player_name": player_name,
+		"initial": avatar_initial,
 		"avatar_initial": avatar_initial,
+		"avatar_color_html": avatar_color.to_html(),
 		"coins": coins,
 		"gems": gems,
 		"level": level,
@@ -500,12 +742,45 @@ func save_profile() -> void:
 		"owned_gun_skins": owned_gun_skins,
 		"equipped_gun_skin": equipped_gun_skin,
 		"daily_claim_day": daily_claim_day,
-		"daily_claimed_today": daily_claimed_today
+		"daily_claimed_today": daily_claimed_today,
+		"selected_mode": selected_mode,
+		"matches_played": matches_played,
+		"matches_won": matches_won
 	}
+
+	if not google_email.is_empty():
+		var key := _account_key(google_email)
+		_accounts_db[key] = data
+		_save_accounts_db()
+
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
 		file.store_string(JSON.stringify(data, "\t"))
 		file.close()
+
+
+func _save_accounts_db() -> void:
+	var payload := {
+		"accounts": _accounts_db
+	}
+	var file := FileAccess.open(ACCOUNTS_DB_PATH, FileAccess.WRITE)
+	if file:
+		file.store_string(JSON.stringify(payload, "\t"))
+		file.close()
+
+
+func _load_accounts_db() -> void:
+	_accounts_db.clear()
+	if FileAccess.file_exists(ACCOUNTS_DB_PATH):
+		var file := FileAccess.open(ACCOUNTS_DB_PATH, FileAccess.READ)
+		if file:
+			var parsed = JSON.parse_string(file.get_as_text())
+			file.close()
+			if parsed is Dictionary and parsed.get("accounts") is Dictionary:
+				_accounts_db = parsed["accounts"]
+	_seed_default_accounts()
+	_save_accounts_db()
+	load_saved_profile()
 
 
 func load_saved_profile() -> void:
@@ -524,10 +799,12 @@ func load_saved_profile() -> void:
 		google_email = parsed.get("google_email", "")
 		player_name = parsed.get("player_name", "Player")
 		avatar_initial = parsed.get("avatar_initial", "P")
-		coins = parsed.get("coins", 2500)
-		gems = parsed.get("gems", 100)
-		level = parsed.get("level", 5)
-		xp = parsed.get("xp", 350)
+		if parsed.has("avatar_color_html"):
+			avatar_color = Color.from_string(str(parsed["avatar_color_html"]), Color(0.26, 0.52, 0.96))
+		coins = int(parsed.get("coins", 2500))
+		gems = int(parsed.get("gems", 100))
+		level = int(parsed.get("level", 5))
+		xp = int(parsed.get("xp", 350))
 		var saved_costumes = parsed.get("owned_costumes", ["classic_blue"])
 		if saved_costumes is Array:
 			owned_costumes = Array(saved_costumes, TYPE_STRING, &"", null)
@@ -536,5 +813,8 @@ func load_saved_profile() -> void:
 		if saved_gun_skins is Array:
 			owned_gun_skins = Array(saved_gun_skins, TYPE_STRING, &"", null)
 		equipped_gun_skin = parsed.get("equipped_gun_skin", "crimson_standard")
-		daily_claim_day = parsed.get("daily_claim_day", 1)
-		daily_claimed_today = parsed.get("daily_claimed_today", false)
+		daily_claim_day = int(parsed.get("daily_claim_day", 1))
+		daily_claimed_today = bool(parsed.get("daily_claimed_today", false))
+		selected_mode = str(parsed.get("selected_mode", "classic"))
+		matches_played = int(parsed.get("matches_played", 0))
+		matches_won = int(parsed.get("matches_won", 0))
