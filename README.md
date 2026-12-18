@@ -12,7 +12,7 @@
 - [ ] Knockout! Penguin Ice Battle (`KnockoutArena.gd`, `KnockoutPenguin.gd`) — color draft, aiming arrow, power bar (`1..10`), and ice platform shrinking are coded, but launch/collision/edge-fall round resolution still needs polish and bug fixing
 
 ## Prototype screenshots
-![Lobby screen with 3D avatar preview](Screenshot%202026-12-18%20at%2008.31.35.jpg)
+![Lobby screen with 3D avatar preview](Screenshot 2026-12-18 at 08.31.35.png)
 *Main lobby showing player **Nurel** (LVL 2), 3D character customization preview, store/skin/mode/friends controls, and the rank/XP card.*
 
 ![Knockout round 1 aiming view](Screenshot%202026-12-18%20at%2008.31.43.jpg)
